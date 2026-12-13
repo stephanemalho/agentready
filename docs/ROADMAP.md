@@ -205,3 +205,28 @@ executing repository code; assess configuration errors and alternative paths;
 calibrate weights with representative repositories; and replace legacy checks
 that assume AgentReady-specific conventions. A Factory badge is static evidence,
 not proof that orchestration, tests, or production systems work.
+
+## Public GitHub Scan Reliability And Safety (Planned)
+
+Before broader public use, make GitHub scans reliable without requiring visitors
+to sign in. The current GitHub source fetches repository metadata and a tree,
+then reads selected files individually, so each scan can consume many requests.
+Unauthenticated requests share the host IP's GitHub quota; authenticated quotas
+are also finite and may be shared.
+
+- Use a dedicated server-side identity with the minimum permissions required for
+  public repositories. Never use a maintainer's broad personal token in a public
+  service. Ensure public scans cannot use server credentials to access private
+  repositories or expose their scan results.
+- Cache completed public scan results by repository, exact commit SHA, and engine
+  and scoring method version. Keep private data out of shared caches; handle
+  visibility changes and invalidation explicitly.
+- Reduce GitHub requests where practical, deduplicate concurrent scans, and
+  measure requests per scan. Preserve deterministic, offline local scans.
+- Enforce application-level request and concurrency limits. Respect GitHub
+  primary and secondary rate limits and reset/retry headers; provide clear
+  messages and retry timing without leaking credentials.
+- Monitor quota and upstream errors. Test cache behavior, concurrency,
+  visibility boundaries and rate-limit handling before launch.
+- Separately design GitHub App installation, per-user authorization and private
+  report access controls before enabling private repositories on the website.
