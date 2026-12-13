@@ -17,8 +17,8 @@ export function FeaturesPreview() {
             Everything you need to ship agent-first repos.
           </h2>
           <p className="max-w-xl text-lg leading-8 text-muted-foreground">
-            Scan readiness rules once, then share clear reports across local
-            CLI usage, pull requests, and hosted repository checks.
+            Paste a public GitHub repository URL to see its readiness checks,
+            supporting evidence, and suggested fixes.
           </p>
         </div>
 
@@ -40,21 +40,7 @@ export function FeaturesPreview() {
           ))}
         </div>
 
-        <div className="lg:col-span-2">
-          <Card className="bg-card/70">
-            <CardContent className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
-              <div>
-                <p className="text-sm font-semibold text-primary">Install</p>
-                <p className="text-muted-foreground">
-                  Run the same readiness engine locally before opening a PR.
-                </p>
-              </div>
-              <code className="rounded-lg border bg-muted px-4 py-3 font-mono text-sm text-foreground">
-                cargo install agentready
-              </code>
-            </CardContent>
-          </Card>
-        </div>
+
       </div>
     </section>
   );

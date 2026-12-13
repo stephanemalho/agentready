@@ -191,3 +191,20 @@ When implementing roadmap work:
 - Update README and agent rules when user-facing commands or product positioning changes.
 - Do not introduce SaaS-specific code into the CLI core without a clear boundary.
 - Do not add network access to existing local commands.
+
+## Maturity Assessment (Experimental)
+
+Method v1 adds separate Basic, Advanced and Factory maturity assessments per
+harness, with explicit criteria and evidence in the harness report. See the
+README for the exact heuristic and limitations. The existing numeric score is
+unchanged and is not comparable to the maturity level.
+
+The web report displays maturity and its evidence. Claude rules and Claude/Gemini
+hook settings are reported as optional observations; hooks are not executed.
+
+Follow-up work: validate full skill metadata, imports and hook commands without
+executing repository code, handle alternative instruction and role discovery
+paths, and replace repository-specific legacy score rules with a versioned
+general-purpose model.
+Factory evidence must not be interpreted as proof that orchestration or tests
+actually run successfully.

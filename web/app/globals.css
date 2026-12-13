@@ -20,7 +20,7 @@
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
+  --font-sans: var(--font-jakarta-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -62,6 +62,12 @@
 }
 
 @layer base {
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   /* Light theme. The dark values live in .dark below; next-themes switches
      the class on <html> (light / dark / system). */
   :root {
@@ -172,6 +178,7 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-jakarta-sans), sans-serif;
   }
   html {
     @apply font-sans;

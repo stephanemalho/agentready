@@ -1,3 +1,8 @@
+mod maturity;
+pub use maturity::{
+    HarnessMaturity, MaturityCriterion, MaturityLevel, MaturityObservation, MaturityReport,
+};
+
 use serde::Serialize;
 use serde_json::Value as JsonValue;
 
@@ -16,6 +21,7 @@ pub struct HarnessReadinessReport {
     pub root: String,
     pub source: RepositorySourceMetadata,
     pub score: u8,
+    pub maturity: MaturityReport,
     pub summary: HarnessSummary,
     pub checks: Vec<HarnessCheck>,
 }
@@ -314,6 +320,7 @@ pub fn analyze_harness_readiness(
         root: snapshot.root.clone(),
         source: snapshot.source.clone(),
         score,
+        maturity: maturity::evaluate(snapshot, filter),
         summary,
         checks,
     }
@@ -338,7 +345,18 @@ pub fn content_paths(files: &[String]) -> Vec<String> {
     paths.extend(
         files
             .iter()
-            .filter(|file| file.starts_with(".gemini/commands/"))
+            .filter(|file| {
+                file.starts_with(".gemini/commands/")
+                    || ((file.starts_with(".agents/skills/")
+                        || file.starts_with(".claude/skills/")
+                        || file.starts_with(".gemini/skills/"))
+                        && file.ends_with("/SKILL.md"))
+                    || (file.starts_with(".claude/rules/") && file.ends_with(".md"))
+                    || ((file.starts_with(".codex/agents/")
+                        || file.starts_with(".claude/agents/")
+                        || file.starts_with(".gemini/agents/"))
+                        && (file.ends_with(".md") || file.ends_with(".toml")))
+            })
             .cloned(),
     );
 

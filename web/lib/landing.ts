@@ -32,11 +32,6 @@ export interface HarnessProfile {
   tone: "claude" | "codex" | "gemini";
 }
 
-export interface InstallCommand {
-  label: string;
-  command: string;
-}
-
 import type { CheckStatus, Severity } from "@/lib/contract";
 
 // Demo content reuses the real contract vocabulary (rule ids, severities)
@@ -51,7 +46,7 @@ export interface DemoCheck {
 export const landingNavItems: LandingNavItem[] = [
   { label: "Features", href: "#features" },
   { label: "Harnesses", href: "#harnesses" },
-  { label: "Install", href: "#install" },
+  { label: "Scan", href: "#top" },
 ];
 
 export const supportedHarnesses = ["Claude Code", "Codex", "Gemini CLI"];
@@ -59,7 +54,7 @@ export const supportedHarnesses = ["Claude Code", "Codex", "Gemini CLI"];
 export const landingMetrics: LandingMetric[] = [
   { icon: "check", value: "21", label: "Harness checks" },
   { icon: "chip", value: "3", label: "AI agents supported" },
-  { icon: "lock", value: "100%", label: "Offline, no API calls" },
+  { icon: "lock", value: "0", label: "AI model calls" },
   { icon: "zap", value: "~50ms", label: "Scan time" },
 ];
 
@@ -72,9 +67,9 @@ export const landingFeatures: LandingFeature[] = [
   },
   {
     icon: "terminal",
-    title: "Local-first engine",
+    title: "No installation needed",
     description:
-      "The same deterministic Rust core powers CLI scans and hosted reports.",
+      "Scan a public GitHub repository directly from your browser.",
   },
   {
     icon: "sparkles",
@@ -144,14 +139,5 @@ export const demoChecks: DemoCheck[] = [
     label: "Codex config valid",
     status: "pass",
     severity: "high",
-  },
-];
-
-export const installCommands: InstallCommand[] = [
-  { label: "cargo", command: "cargo install agentready" },
-  { label: "scan local", command: "agentready harness ./my-project" },
-  {
-    label: "scan remote",
-    command: "agentready harness github:owner/repo",
   },
 ];
