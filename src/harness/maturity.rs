@@ -8,6 +8,8 @@ use crate::analyzer::RepositorySnapshot;
 pub struct MaturityReport {
     pub version: u8,
     pub level: MaturityLevel,
+    pub score: u8,
+    pub configured_harnesses: u8,
     pub harnesses: Vec<HarnessMaturity>,
 }
 
@@ -35,6 +37,7 @@ impl MaturityLevel {
 pub struct HarnessMaturity {
     pub harness: HarnessName,
     pub level: MaturityLevel,
+    pub score: u8,
     pub criteria: Vec<MaturityCriterion>,
     pub observations: Vec<MaturityObservation>,
 }
@@ -51,18 +54,21 @@ pub struct MaturityObservation {
 pub struct MaturityCriterion {
     pub id: &'static str,
     pub met: bool,
+    pub points: u8,
     pub evidence: Vec<String>,
     pub recommendation: &'static str,
 }
 
 fn criterion(
     id: &'static str,
+    points: u8,
     evidence: Vec<String>,
     recommendation: &'static str,
 ) -> MaturityCriterion {
     MaturityCriterion {
         id,
         met: !evidence.is_empty(),
+        points,
         evidence,
         recommendation,
     }
@@ -75,24 +81,79 @@ fn readable(snapshot: &RepositorySnapshot, paths: impl IntoIterator<Item = Strin
         .collect()
 }
 
-fn skill_valid(content: &str) -> bool {
-    let mut parts = content.splitn(3, "---");
-    if parts.next().is_none_or(|prefix| !prefix.trim().is_empty()) {
+fn frontmatter_valid(content: &str) -> bool {
+    let mut lines = content.lines();
+    if lines.next().map(str::trim) != Some("---") {
         return false;
     }
-    let Some(frontmatter) = parts.next() else {
-        return false;
-    };
-    if parts.next().is_none_or(|body| body.trim().is_empty()) {
-        return false;
+    let mut name = None;
+    let mut description = None;
+    let mut closed = false;
+    for line in lines.by_ref() {
+        if line.trim() == "---" {
+            closed = true;
+            break;
+        }
+        if let Some(value) = line.strip_prefix("name:") {
+            name = Some(value.trim().trim_matches(['\"', '\'']));
+        }
+        if let Some(value) = line.strip_prefix("description:") {
+            description = Some(value.trim().trim_matches(['\"', '\'']));
+        }
     }
-    ["name:", "description:"].iter().all(|key| {
-        frontmatter.lines().any(|line| {
-            line.trim()
-                .strip_prefix(key)
-                .is_some_and(|value| !value.trim().is_empty())
-        })
-    })
+    let valid_name = name.is_some_and(|v| {
+        !v.is_empty()
+            && v.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+    });
+    let valid_description = description.is_some_and(|v| !v.is_empty() && v != "|" && v != ">");
+    closed && valid_name && valid_description && lines.any(|line| !line.trim().is_empty())
+}
+
+fn role_files(snapshot: &RepositorySnapshot, harness: HarnessName, dir: &str) -> Vec<String> {
+    let files = snapshot.files_under(dir);
+    match harness {
+        HarnessName::Claude | HarnessName::Gemini => files
+            .into_iter()
+            .filter(|path| {
+                path.ends_with(".md")
+                    && snapshot
+                        .read_file(path)
+                        .is_ok_and(|content| frontmatter_valid(&content))
+            })
+            .collect(),
+        HarnessName::Codex => {
+            let roles = snapshot
+                .read_file(".codex/config.toml")
+                .ok()
+                .and_then(|content| toml::from_str::<toml::Value>(&content).ok())
+                .and_then(|config| {
+                    config
+                        .get("agents")
+                        .and_then(toml::Value::as_table)
+                        .cloned()
+                });
+            files
+                .into_iter()
+                .filter(|path| {
+                    path.ends_with(".toml")
+                        && snapshot
+                            .read_file(path)
+                            .is_ok_and(|content| toml::from_str::<toml::Value>(&content).is_ok())
+                        && roles.as_ref().is_some_and(|roles| {
+                            roles.values().any(|role| {
+                                role.get("config_file")
+                                    .and_then(toml::Value::as_str)
+                                    .is_some_and(|config_path| {
+                                        format!(".codex/{config_path}") == *path
+                                    })
+                            })
+                        })
+                })
+                .collect()
+        }
+        HarnessName::Shared => Vec::new(),
+    }
 }
 
 pub fn evaluate(snapshot: &RepositorySnapshot, filter: HarnessFilter) -> MaturityReport {
@@ -109,14 +170,13 @@ pub fn evaluate(snapshot: &RepositorySnapshot, filter: HarnessFilter) -> Maturit
         })
         .map(|h| evaluate_harness(snapshot, h))
         .collect::<Vec<_>>();
-    let level = harnesses
-        .iter()
-        .map(|h| h.level)
-        .max()
-        .unwrap_or(MaturityLevel::Unconfigured);
+    let score = harnesses.iter().map(|h| h.score).max().unwrap_or(0);
+    let level = level_from_score(score);
     MaturityReport {
-        version: 1,
+        version: 2,
         level,
+        score,
+        configured_harnesses: harnesses.iter().filter(|h| h.score > 0).count() as u8,
         harnesses,
     }
 }
@@ -137,7 +197,9 @@ fn evaluate_harness(snapshot: &RepositorySnapshot, harness: HarnessName) -> Harn
     for dir in skill_dirs {
         for path in snapshot.files_under(dir) {
             if path.ends_with("/SKILL.md")
-                && snapshot.read_file(&path).is_ok_and(|s| skill_valid(&s))
+                && snapshot
+                    .read_file(&path)
+                    .is_ok_and(|s| frontmatter_valid(&s))
             {
                 skills.push(path);
             }
@@ -145,13 +207,7 @@ fn evaluate_harness(snapshot: &RepositorySnapshot, harness: HarnessName) -> Harn
     }
     skills.sort();
     skills.dedup();
-    let roles = readable(
-        snapshot,
-        snapshot
-            .files_under(role_dir)
-            .into_iter()
-            .filter(|p| p.ends_with(".md") || p.ends_with(".toml")),
-    );
+    let roles = role_files(snapshot, harness, role_dir);
     let mut context_files = instructions.clone();
     context_files.extend(skills.iter().cloned());
     context_files.extend(roles.iter().cloned());
@@ -198,56 +254,115 @@ fn evaluate_harness(snapshot: &RepositorySnapshot, harness: HarnessName) -> Harn
         })
         .cloned()
         .collect();
+    let rules = match harness {
+        HarnessName::Claude => readable(
+            snapshot,
+            snapshot
+                .files_under(".claude/rules")
+                .into_iter()
+                .filter(|p| p.ends_with(".md") && !p.ends_with("/README.md")),
+        ),
+        HarnessName::Codex => readable(snapshot, ["AGENTS.md".to_string()]),
+        HarnessName::Gemini => readable(snapshot, ["GEMINI.md".to_string()]),
+        HarnessName::Shared => Vec::new(),
+    };
+    let documentation = snapshot
+        .files
+        .iter()
+        .filter(|p| p.as_str() == "README.md" || (p.starts_with("docs/") && p.ends_with(".md")))
+        .cloned()
+        .collect();
+    let tests = snapshot
+        .files
+        .iter()
+        .filter(|p| {
+            p.starts_with("tests/")
+                || p.contains("/tests/")
+                || p.ends_with(".test.ts")
+                || p.ends_with(".test.tsx")
+                || p.ends_with("_test.go")
+                || p.starts_with("test_")
+        })
+        .cloned()
+        .collect();
     let criteria = vec![
         criterion(
             "instructions",
+            20,
             instructions,
             "Add a non-empty harness instruction file.",
         ),
         criterion(
             "skills",
+            20,
             skills,
             "Add a discoverable skill with name, description and instructions.",
         ),
         criterion(
             "roles",
+            0,
             roles,
-            "Add a non-empty harness-specific agent definition.",
+            "Add a valid, discoverable harness-specific agent definition.",
         ),
         criterion(
             "concise",
+            10,
             concise_evidence,
             "Keep evaluated instruction, skill and role files at or below 300 lines.",
         ),
         criterion(
             "verification",
+            5,
             verification,
             "Document a recognizable test command in agent instructions, a skill, or a role.",
         ),
         criterion(
+            "rules",
+            15,
+            rules,
+            "Add discoverable project rules for the selected agent.",
+        ),
+        criterion(
+            "documentation",
+            15,
+            documentation,
+            "Add project documentation such as README.md or docs/*.md.",
+        ),
+        criterion("tests", 15, tests, "Add automated tests to the repository."),
+        criterion(
             "orchestration",
+            0,
             orchestration,
             "Document agent roles and a sequence or handoff in agent instructions, a skill, or a role.",
         ),
     ];
-    let basic = criteria[0].met;
-    let advanced = basic && criteria[1].met && criteria[2].met && criteria[3].met;
-    let factory = advanced && criteria[4].met && criteria[5].met;
-    let level = if factory {
-        MaturityLevel::Factory
-    } else if advanced {
-        MaturityLevel::Advanced
-    } else if basic {
-        MaturityLevel::Basic
+    // A project must have an entry point before any other evidence counts.
+    let score = if criteria[0].met {
+        criteria
+            .iter()
+            .filter(|item| item.met)
+            .map(|item| item.points)
+            .sum()
     } else {
-        MaturityLevel::Unconfigured
+        0
     };
+    let level = level_from_score(score);
     let observations = observe_configuration(snapshot, harness);
     HarnessMaturity {
         harness,
         level,
+        score,
         criteria,
         observations,
+    }
+}
+
+fn level_from_score(score: u8) -> MaturityLevel {
+    match score {
+        0 => MaturityLevel::Unconfigured,
+        1..=64 => MaturityLevel::Basic,
+        65..=89 => MaturityLevel::Advanced,
+        _ => MaturityLevel::Factory,
     }
 }
 
@@ -340,6 +455,61 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn badge_boundaries_follow_score() {
+        assert_eq!(level_from_score(0), MaturityLevel::Unconfigured);
+        assert_eq!(level_from_score(1), MaturityLevel::Basic);
+        assert_eq!(level_from_score(64), MaturityLevel::Basic);
+        assert_eq!(level_from_score(65), MaturityLevel::Advanced);
+        assert_eq!(level_from_score(89), MaturityLevel::Advanced);
+        assert_eq!(level_from_score(90), MaturityLevel::Factory);
+        assert_eq!(level_from_score(100), MaturityLevel::Factory);
+    }
+
+    #[test]
+    fn missing_instructions_never_gets_a_score() {
+        let repo = tempdir().unwrap();
+        let root = repo.path();
+        fs::create_dir_all(root.join(".agents/skills/check")).unwrap();
+        fs::write(
+            root.join(".agents/skills/check/SKILL.md"),
+            "---\nname: check\ndescription: Check work\n---\nCheck it.\n",
+        )
+        .unwrap();
+        let report = evaluate(&snapshot_of(root), HarnessFilter::Codex);
+        assert_eq!(report.score, 0);
+        assert_eq!(report.level, MaturityLevel::Unconfigured);
+    }
+
+    #[test]
+    fn one_configured_harness_can_reach_full_score_without_multi_agent_bonus() {
+        let repo = tempdir().unwrap();
+        let root = repo.path();
+        fs::write(root.join("AGENTS.md"), "# Rules\nRun cargo test.\n").unwrap();
+        fs::write(root.join("README.md"), "# Documentation\n").unwrap();
+        fs::create_dir_all(root.join("tests")).unwrap();
+        fs::write(root.join("tests/example.rs"), "// tests\n").unwrap();
+        fs::create_dir_all(root.join(".agents/skills/check")).unwrap();
+        fs::write(
+            root.join(".agents/skills/check/SKILL.md"),
+            "---\nname: check\ndescription: Check work\n---\nCheck it.\n",
+        )
+        .unwrap();
+        let report = evaluate(&snapshot_of(root), HarnessFilter::All);
+        assert_eq!(report.score, 100);
+        assert_eq!(report.level, MaturityLevel::Factory);
+        assert_eq!(report.configured_harnesses, 1);
+        assert_eq!(
+            report
+                .harnesses
+                .iter()
+                .find(|h| h.harness == HarnessName::Codex)
+                .unwrap()
+                .score,
+            100
+        );
+    }
+
+    #[test]
     fn levels_follow_evidence_for_one_harness() {
         let repo = tempdir().unwrap();
         let root = repo.path();
@@ -359,7 +529,11 @@ mod tests {
         )
         .unwrap();
         fs::create_dir_all(root.join(".claude/agents")).unwrap();
-        fs::write(root.join(".claude/agents/reviewer.md"), "Review changes.\n").unwrap();
+        fs::write(
+            root.join(".claude/agents/reviewer.md"),
+            "---\nname: reviewer\ndescription: Review changes\n---\nReview changes.\n",
+        )
+        .unwrap();
         assert_eq!(
             scan().level,
             MaturityLevel::Basic,
@@ -371,7 +545,12 @@ mod tests {
             "---\nname: review\ndescription: Review changes\n---\nReview the changes.\n",
         )
         .unwrap();
+        fs::create_dir_all(root.join(".claude/rules")).unwrap();
+        fs::write(root.join(".claude/rules/testing.md"), "Test changes.").unwrap();
+        fs::write(root.join("README.md"), "Project documentation.").unwrap();
         assert_eq!(scan().level, MaturityLevel::Advanced);
+        fs::create_dir_all(root.join("tests")).unwrap();
+        fs::write(root.join("tests/example.rs"), "// tests").unwrap();
         fs::write(
             root.join("CLAUDE.md"),
             "Run cargo test. Agent handoff follows review.\n",
@@ -379,7 +558,52 @@ mod tests {
         .unwrap();
         assert_eq!(scan().level, MaturityLevel::Factory);
         fs::write(root.join("CLAUDE.md"), "line\n".repeat(301)).unwrap();
-        assert_eq!(scan().level, MaturityLevel::Basic);
+        assert_eq!(scan().level, MaturityLevel::Advanced);
+    }
+
+    #[test]
+    fn roles_require_valid_metadata_and_codex_registration() {
+        let repo = tempdir().unwrap();
+        let root = repo.path();
+        fs::create_dir_all(root.join(".codex/agents")).unwrap();
+        fs::write(root.join("AGENTS.md"), "Project instructions").unwrap();
+        fs::write(
+            root.join(".codex/agents/reviewer.toml"),
+            "developer_instructions = \"Review changes\"\n",
+        )
+        .unwrap();
+        fs::write(root.join(".codex/config.toml"), "").unwrap();
+        let scan = || evaluate(&snapshot_of(root), HarnessFilter::Codex);
+        assert!(
+            !scan().harnesses[0]
+                .criteria
+                .iter()
+                .find(|c| c.id == "roles")
+                .unwrap()
+                .met
+        );
+        fs::write(
+            root.join(".codex/config.toml"),
+            "[agents.reviewer]\nconfig_file = \"agents/reviewer.toml\"\n",
+        )
+        .unwrap();
+        assert!(
+            scan().harnesses[0]
+                .criteria
+                .iter()
+                .find(|c| c.id == "roles")
+                .unwrap()
+                .met
+        );
+        fs::write(root.join(".codex/agents/reviewer.toml"), "invalid = [").unwrap();
+        assert!(
+            !scan().harnesses[0]
+                .criteria
+                .iter()
+                .find(|c| c.id == "roles")
+                .unwrap()
+                .met
+        );
     }
 
     #[test]
@@ -429,7 +653,11 @@ mod tests {
         fs::write(root.join("GEMINI.md"), "Instructions\n").unwrap();
         fs::create_dir_all(root.join(".agents/skills/check")).unwrap();
         fs::create_dir_all(root.join(".gemini/agents")).unwrap();
-        fs::write(root.join(".gemini/agents/reviewer.md"), "Review\n").unwrap();
+        fs::write(
+            root.join(".gemini/agents/reviewer.md"),
+            "---\nname: reviewer\ndescription: Review changes\n---\nReview changes.\n",
+        )
+        .unwrap();
         let skill = root.join(".agents/skills/check/SKILL.md");
         fs::write(&skill, "# Not a valid skill\n").unwrap();
         let scan = || {

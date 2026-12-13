@@ -23,10 +23,14 @@ Key shapes (see `src/harness/mod.rs` and `src/analyzer/mod.rs` for the Rust orig
 
 ## Score Algorithm
 
-The engine only ships the global score. Per-harness scores (roadmap Phase 4 UI requirement) are computed in `web/lib/score.ts` with the exact formula of `src/harness/mod.rs::score`:
+Method v2 scores the evidence for each harness in the Rust engine. The report's
+`score` and maturity badge use the highest selected harness score; the points,
+evidence, and version are included under `maturity`. The web UI displays those
+values without recalculating them. See the README for weights and thresholds.
+The legacy check counts are diagnostic and do not determine v2 scores.
 
-```txt
-score = round((passed + 0.5 * warnings) / total * 100)   // 0 if total == 0
-```
-
-applied to the checks filtered by harness. This function is pure and unit-tested; no component computes scores inline.
+Stored reports from before v2 retain their original score. Scan history includes
+`score_method` (`legacy` or `maturity_v2`) so the UI distinguishes them; the
+field is optional in the client for compatibility with older servers. For
+legacy reports only, `web/lib/score.ts` still computes historical per-harness
+scores from pass/warn/fail counts.

@@ -194,17 +194,14 @@ When implementing roadmap work:
 
 ## Maturity Assessment (Experimental)
 
-Method v1 adds separate Basic, Advanced and Factory maturity assessments per
-harness, with explicit criteria and evidence in the harness report. See the
-README for the exact heuristic and limitations. The existing numeric score is
-unchanged and is not comparable to the maturity level.
+Method v2 computes one weighted score per harness and derives Basic, Advanced,
+and Factory badges from it. The best selected harness determines the overall
+score; historical v1 scores retain their original meaning. See the README for
+the exact criteria, thresholds, and limitations. The web report and history
+identify the method, while legacy checks remain informational.
 
-The web report displays maturity and its evidence. Claude rules and Claude/Gemini
-hook settings are reported as optional observations; hooks are not executed.
-
-Follow-up work: validate full skill metadata, imports and hook commands without
-executing repository code, handle alternative instruction and role discovery
-paths, and replace repository-specific legacy score rules with a versioned
-general-purpose model.
-Factory evidence must not be interpreted as proof that orchestration or tests
-actually run successfully.
+Follow-up work: validate full skill metadata, imports, and hook commands without
+executing repository code; assess configuration errors and alternative paths;
+calibrate weights with representative repositories; and replace legacy checks
+that assume AgentReady-specific conventions. A Factory badge is static evidence,
+not proof that orchestration, tests, or production systems work.

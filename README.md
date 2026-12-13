@@ -148,29 +148,36 @@ Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this project by you, as defined in the Apache-2.0 license,
 shall be dual licensed as above, without any additional terms or conditions.
 
-### Maturity levels (experimental, method v1)
+### Readiness score and badges (experimental, method v2)
 
-Harness reports include a separate `maturity` assessment. The existing score and
-checks retain their original meaning; historical scores remain comparable. The
-overall maturity is the highest level achieved by any selected harness, so a
-single-agent repository is not required to configure all three. Per-harness
-criteria and evidence are included in Markdown and JSON.
+Each selected harness receives a score out of 100 based on static evidence:
 
-- **Unconfigured**: no non-empty root instruction file for that harness.
-- **Basic**: a non-empty `AGENTS.md` (Codex), `CLAUDE.md` (Claude), or
-  `GEMINI.md` (Gemini).
-- **Advanced**: Basic, plus a discoverable skill with non-empty name, description
-  and body, a non-empty harness-specific agent definition, and no evaluated
-  instruction, valid skill or role file over 300 lines.
-- **Factory**: Advanced, plus recognizable test-command and agent handoff or
-  sequence references in those files.
+| Criterion | Points |
+| --- | ---: |
+| Non-empty project instruction file | 20 |
+| Discoverable skill with name, description and body | 20 |
+| Discoverable project rules | 15 |
+| Project documentation | 15 |
+| Automated test files | 15 |
+| Evaluated instruction, skill and role files at most 300 lines | 10 |
+| Recognizable test guidance in those files | 5 |
 
-Claude rule files and Claude/Gemini hook settings are also reported as optional observations. Hooks are never executed or fully validated, and their absence does not affect maturity.
 
-The 300-line threshold and text matching are heuristics, not vendor requirements.
-This assessment checks static evidence only; it does not execute hooks, tests or
-agents, validate full skill syntax, or prove that instructions work. Codex skills
-are sought under `.agents/skills`, Claude skills under `.claude/skills`, and
-Gemini skills under `.gemini/skills` and `.agents/skills`. The legacy score can
-still penalize absent harnesses and repository-specific conventions; use the
-per-harness maturity to assess a single-agent repository.
+A harness without a readable, non-empty instruction file scores 0. The overall
+score is the highest selected harness score, so a repository using one agent is
+not penalized for omitting others. A separate multi-agent indicator appears when at least two selected agents have non-empty entry points; it never changes the score. Badges derive directly from that score:
+**Unconfigured** (0), **Basic** (1–64), **Advanced** (65–89), **Factory**
+(90–100). The weighted checks and thresholds are experimental, not guarantees
+of quality or production readiness. Detailed evidence appears in the report.
+
+Specialist roles and agent handoff guidance are optional observations that do not affect the score. Claude/Gemini hook settings are optional observations;
+commands are never executed or fully validated. The 300-line threshold and text
+matching are heuristics. The checks do not prove agent behavior, execution of
+tests, or full skill syntax correctness. Multiline frontmatter descriptions are not yet supported; Codex role paths must be registered in project configuration. Codex skills are sought under
+`.agents/skills`, Claude skills under `.claude/skills`, and Gemini skills under
+`.gemini/skills` and `.agents/skills`.
+
+Stored scans with method v1 or no maturity version use the older numeric score.
+They remain unchanged and must not be directly compared with v2 scores. The
+legacy check list remains available as diagnostic information; its pass/warn/fail
+counts do not determine the v2 score.

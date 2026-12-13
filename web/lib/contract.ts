@@ -29,14 +29,17 @@ export const harnessSummarySchema = z.looseObject({
 export const maturitySchema = z.looseObject({
   version: z.number().int(),
   level: z.enum(["unconfigured", "basic", "advanced", "factory"]),
+  score: z.number().int().min(0).max(100).optional(),
+  configured_harnesses: z.number().int().optional(),
   harnesses: z.array(z.looseObject({
     harness: z.enum(["codex", "claude", "gemini"]),
+    score: z.number().int().min(0).max(100).optional(),
     level: z.enum(["unconfigured", "basic", "advanced", "factory"]),
     observations: z.array(z.looseObject({
       id: z.string(), status: z.string(), evidence: z.array(z.string()), message: z.string(),
     })).optional(),
     criteria: z.array(z.looseObject({
-      id: z.string(), met: z.boolean(), evidence: z.array(z.string()), recommendation: z.string(),
+      id: z.string(), met: z.boolean(), points: z.number().int().optional(), evidence: z.array(z.string()), recommendation: z.string(),
     })),
   })),
 });
@@ -82,6 +85,7 @@ export const scanResponseSchema = z.looseObject({
 });
 
 export const scanSummarySchema = z.looseObject({
+  score_method: z.enum(["legacy", "maturity_v2"]).optional(),
   id: z.number().int(),
   commit_sha: z.string().nullable(),
   score: z.number(),
