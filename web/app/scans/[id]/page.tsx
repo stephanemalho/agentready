@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getScan } from "@/lib/api";
 import { perHarnessScores } from "@/lib/score";
 import { harnessLabels } from "@/components/display";
+import { ReportActions } from "@/components/ReportActions";
 import { MaturityResults } from "@/components/MaturityResults";
 import { FindingRow } from "@/components/FindingRow";
 import { HarnessScoreCard } from "@/components/HarnessScoreCard";
@@ -33,6 +34,7 @@ export default async function ScanPage({ params }: ScanPageProps) {
 
   return (
     <article className="mx-auto w-full max-w-6xl space-y-8 px-5 py-10">
+      <ReportActions id={scanId} />
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold">
@@ -61,11 +63,12 @@ export default async function ScanPage({ params }: ScanPageProps) {
         <ScoreGauge score={scan.score} />
       </header>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {(!harness.maturity || harness.maturity.version < 2) && <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {harnessScores.map((entry) => (
           <HarnessScoreCard key={entry.harness} entry={entry} />
         ))}
-      </section>
+      </section>}
+      <p className="text-xs text-muted-foreground">{harness.maturity && harness.maturity.version >= 2 ? "Score method v2 · older scores use a different method." : "Legacy score · not comparable to method v2."}</p>
 
       {harness.maturity && <MaturityResults maturity={harness.maturity} />}
 

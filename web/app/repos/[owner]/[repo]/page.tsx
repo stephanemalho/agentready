@@ -29,7 +29,7 @@ export default async function RepoScansPage({ params }: RepoScansPageProps) {
             {owner}/{repo}
           </h1>
           <p className="text-muted-foreground text-sm">
-            {scans.length} stored scan{scans.length === 1 ? "" : "s"}
+            {scans.length} stored scan{scans.length === 1 ? "" : "s"} · Scores from different methods are not directly comparable.
           </p>
         </div>
         <RescanButton owner={owner} repo={repo} />
@@ -62,6 +62,7 @@ export default async function RepoScansPage({ params }: RepoScansPageProps) {
                   className={cn("font-bold", scoreTextClass(scan.score))}
                 >
                   {scan.score}
+                  <span className="block text-xs font-normal text-muted-foreground">{scan.score_method === "maturity_v2" ? "Method v2" : "Legacy"}</span>
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   {scan.passed} pass · {scan.warnings} warn · {scan.failed} fail

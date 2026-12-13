@@ -8,7 +8,7 @@ import { landingNavItems } from "@/lib/landing";
 
 export function SiteHeader() {
   return (
-    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xl print:hidden">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-5">
         <div className="flex min-w-0 items-center gap-3">
           <Link href="/#top" className="flex min-w-0 items-center gap-3">

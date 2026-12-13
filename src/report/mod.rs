@@ -93,9 +93,10 @@ pub fn render_harness_markdown(report: &HarnessReadinessReport) -> String {
     output.push_str("\n## Maturity by harness\n\n");
     for harness in &report.maturity.harnesses {
         output.push_str(&format!(
-            "### {}: {}\n\n",
+            "### {}: {} ({}/100)\n\n",
             harness.harness.label(),
-            harness.level.label()
+            harness.level.label(),
+            harness.score
         ));
         for criterion in &harness.criteria {
             let status = if criterion.met { "met" } else { "not met" };
@@ -276,8 +277,10 @@ mod tests {
             source: RepositorySourceMetadata::local(),
             score: 75,
             maturity: crate::harness::MaturityReport {
-                version: 1,
+                version: 2,
                 level: crate::harness::MaturityLevel::Basic,
+                score: 75,
+                configured_harnesses: 1,
                 harnesses: vec![],
             },
             summary: crate::harness::HarnessSummary {

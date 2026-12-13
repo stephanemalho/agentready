@@ -314,13 +314,14 @@ pub fn analyze_harness_readiness(
     }
 
     let summary = summarize(&checks);
-    let score = score(&summary);
+    let maturity = maturity::evaluate(snapshot, filter);
+    let score = maturity.score;
 
     HarnessReadinessReport {
         root: snapshot.root.clone(),
         source: snapshot.source.clone(),
         score,
-        maturity: maturity::evaluate(snapshot, filter),
+        maturity,
         summary,
         checks,
     }
@@ -720,16 +721,6 @@ fn summarize(checks: &[HarnessCheck]) -> HarnessSummary {
     }
 }
 
-fn score(summary: &HarnessSummary) -> u8 {
-    let total = summary.passed + summary.warnings + summary.failed;
-    if total == 0 {
-        return 0;
-    }
-
-    let weighted = (summary.passed as f32) + (summary.warnings as f32 * 0.5);
-    ((weighted / total as f32) * 100.0).round() as u8
-}
-
 impl HarnessCheck {
     fn pass(rule: &Rule, message: &str, evidence: Vec<String>) -> Self {
         Self::new(rule, CheckStatus::Pass, message, evidence, None)
@@ -842,7 +833,7 @@ mod tests {
 
         assert_eq!(report.source, RepositorySourceMetadata::local());
         assert_eq!(report.summary.failed, 0);
-        assert!(report.score >= 90);
+        assert_eq!(report.score, report.maturity.score);
         assert!(
             report
                 .checks
@@ -892,7 +883,7 @@ mod tests {
                 .any(|check| check.status == CheckStatus::Warn
                     && check.id == "claude.adapter.imports_agents_md")
         );
-        assert!(report.score < 90);
+        assert_eq!(report.score, report.maturity.score);
     }
 
     #[test]

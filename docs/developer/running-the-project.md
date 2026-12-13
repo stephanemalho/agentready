@@ -29,14 +29,14 @@ Skip this step if you only need stateless scans (no history).
 
 ```bash
 # With scan history:
-DATABASE_URL=postgres://postgres:postgres@localhost:5432/agentready_test \
+BIND_ADDRESS=127.0.0.1 DATABASE_URL=postgres://postgres:postgres@localhost:5432/agentready_test \
   cargo run -p agentready-server
 
 # Or stateless (no database; history endpoints answer 503):
 cargo run -p agentready-server
 ```
 
-Listens on `http://localhost:8080` (override with `PORT`). Sanity check: `curl localhost:8080/health` → `ok`. Optional: `GITHUB_TOKEN=...` raises the GitHub API rate limit.
+Listens on `http://localhost:8080` (override with `PORT`). Set `BIND_ADDRESS=127.0.0.1` for local-only access; the default bind address is `0.0.0.0` for hosting. Sanity check: `curl localhost:8080/health` → `ok`. Optional: `GITHUB_TOKEN=...` raises the GitHub API rate limit. A token can grant access to private repositories, so restrict the local bind address and do not expose the token.
 
 ### 3. Start the frontend
 

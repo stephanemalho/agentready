@@ -29,6 +29,7 @@ pub struct ScanSummary {
     pub id: i64,
     pub commit_sha: Option<String>,
     pub score: i32,
+    pub score_method: &'static str,
     pub passed: i32,
     pub warnings: i32,
     pub failed: i32,
@@ -126,7 +127,7 @@ pub async fn list_scans(
     name: &str,
 ) -> anyhow::Result<Vec<ScanSummary>> {
     let rows = sqlx::query(
-        "SELECT s.id, s.commit_sha, s.score, s.passed, s.warnings, s.failed, s.created_at
+        "SELECT s.id, s.commit_sha, s.score, s.passed, s.warnings, s.failed, s.created_at, s.report
          FROM scans s
          JOIN repositories r ON r.id = s.repository_id
          WHERE r.owner = $1 AND r.name = $2
@@ -144,6 +145,16 @@ pub async fn list_scans(
             id: row.get("id"),
             commit_sha: row.get("commit_sha"),
             score: row.get("score"),
+            score_method: if row
+                .get::<JsonValue, _>("report")
+                .pointer("/harness/maturity/version")
+                .and_then(JsonValue::as_u64)
+                .is_some_and(|version| version >= 2)
+            {
+                "maturity_v2"
+            } else {
+                "legacy"
+            },
             passed: row.get("passed"),
             warnings: row.get("warnings"),
             failed: row.get("failed"),
