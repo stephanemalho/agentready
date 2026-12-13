@@ -85,6 +85,31 @@ pub fn render_harness_markdown(report: &HarnessReadinessReport) -> String {
         report.summary.passed, report.summary.warnings, report.summary.failed
     ));
 
+    output.push_str(&format!(
+        "- Maturity: `{}` (method v{})\n",
+        report.maturity.level.label(),
+        report.maturity.version
+    ));
+    output.push_str("\n## Maturity by harness\n\n");
+    for harness in &report.maturity.harnesses {
+        output.push_str(&format!(
+            "### {}: {}\n\n",
+            harness.harness.label(),
+            harness.level.label()
+        ));
+        for criterion in &harness.criteria {
+            let status = if criterion.met { "met" } else { "not met" };
+            output.push_str(&format!("- {}: {}", criterion.id, status));
+            if !criterion.evidence.is_empty() {
+                output.push_str(&format!(" (`{}`)", criterion.evidence.join("`, `")));
+            }
+            if !criterion.met {
+                output.push_str(&format!(" — {}", criterion.recommendation));
+            }
+            output.push('\n');
+        }
+    }
+
     for harness in [
         HarnessName::Shared,
         HarnessName::Codex,
@@ -244,6 +269,11 @@ mod tests {
             root: "/tmp/demo".to_string(),
             source: RepositorySourceMetadata::local(),
             score: 75,
+            maturity: crate::harness::MaturityReport {
+                version: 1,
+                level: crate::harness::MaturityLevel::Basic,
+                harnesses: vec![],
+            },
             summary: crate::harness::HarnessSummary {
                 passed: 1,
                 warnings: 1,

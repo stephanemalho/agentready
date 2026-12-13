@@ -17,7 +17,7 @@ export function SiteHeader() {
             </span>
             <span className="text-lg font-bold">agentready</span>
             <span className="rounded-md border bg-muted px-2 py-1 font-mono text-xs text-muted-foreground">
-              v0.1
+              v0.9
             </span>
           </Link>
           <BackendStatusDot />

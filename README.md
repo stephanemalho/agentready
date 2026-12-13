@@ -147,3 +147,28 @@ at your option.
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in this project by you, as defined in the Apache-2.0 license,
 shall be dual licensed as above, without any additional terms or conditions.
+
+### Maturity levels (experimental, method v1)
+
+Harness reports include a separate `maturity` assessment. The existing score and
+checks retain their original meaning; historical scores remain comparable. The
+overall maturity is the highest level achieved by any selected harness, so a
+single-agent repository is not required to configure all three. Per-harness
+criteria and evidence are included in Markdown and JSON.
+
+- **Unconfigured**: no non-empty root instruction file for that harness.
+- **Basic**: a non-empty `AGENTS.md` (Codex), `CLAUDE.md` (Claude), or
+  `GEMINI.md` (Gemini).
+- **Advanced**: Basic, plus a discoverable skill with non-empty name, description
+  and body, a non-empty harness-specific agent definition, and no evaluated
+  instruction, valid skill or role file over 300 lines.
+- **Factory**: Advanced, plus recognizable test-command and agent handoff or
+  sequence references in those files.
+
+The 300-line threshold and text matching are heuristics, not vendor requirements.
+This assessment checks static evidence only; it does not execute hooks, tests or
+agents, validate full skill syntax, or prove that instructions work. Codex skills
+are sought under `.agents/skills`, Claude skills under `.claude/skills`, and
+Gemini skills under `.gemini/skills` and `.agents/skills`. The legacy score can
+still penalize absent harnesses and repository-specific conventions; use the
+per-harness maturity to assess a single-agent repository.

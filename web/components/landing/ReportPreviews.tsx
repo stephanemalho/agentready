@@ -3,7 +3,7 @@ import { demoChecks } from "@/lib/landing";
 
 export function MarkdownReportPreview() {
   return (
-    <TerminalWindow title="agentready harness ./project --format markdown">
+    <TerminalWindow title="Example report · Markdown">
       <div className="min-w-0 space-y-2 text-xs leading-6">
         <p className="text-primary text-sm font-bold"># AgentReady Report</p>
         <p className="text-muted-foreground break-words">
@@ -44,7 +44,7 @@ export function JsonReportPreview() {
   };
 
   return (
-    <TerminalWindow title="agentready harness ./project --format json">
+    <TerminalWindow title="Example report · JSON">
       <pre className="text-muted-foreground max-w-full overflow-x-auto text-xs leading-6">
         {JSON.stringify(body, null, 2)}
       </pre>
