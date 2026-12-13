@@ -165,6 +165,8 @@ criteria and evidence are included in Markdown and JSON.
 - **Factory**: Advanced, plus recognizable test-command and agent handoff or
   sequence references in those files.
 
+Claude rule files and Claude/Gemini hook settings are also reported as optional observations. Hooks are never executed or fully validated, and their absence does not affect maturity.
+
 The 300-line threshold and text matching are heuristics, not vendor requirements.
 This assessment checks static evidence only; it does not execute hooks, tests or
 agents, validate full skill syntax, or prove that instructions work. Codex skills

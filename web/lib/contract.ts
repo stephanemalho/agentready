@@ -26,9 +26,25 @@ export const harnessSummarySchema = z.looseObject({
   failed: z.number().int(),
 });
 
+export const maturitySchema = z.looseObject({
+  version: z.number().int(),
+  level: z.enum(["unconfigured", "basic", "advanced", "factory"]),
+  harnesses: z.array(z.looseObject({
+    harness: z.enum(["codex", "claude", "gemini"]),
+    level: z.enum(["unconfigured", "basic", "advanced", "factory"]),
+    observations: z.array(z.looseObject({
+      id: z.string(), status: z.string(), evidence: z.array(z.string()), message: z.string(),
+    })).optional(),
+    criteria: z.array(z.looseObject({
+      id: z.string(), met: z.boolean(), evidence: z.array(z.string()), recommendation: z.string(),
+    })),
+  })),
+});
+
 export const harnessReportSchema = z.looseObject({
   root: z.string(),
   score: z.number(),
+  maturity: maturitySchema.optional(),
   summary: harnessSummarySchema,
   checks: z.array(harnessCheckSchema),
 });
@@ -97,3 +113,5 @@ export type RepoAnalysis = z.infer<typeof repoAnalysisSchema>;
 export type ScanResponse = z.infer<typeof scanResponseSchema>;
 export type ScanSummary = z.infer<typeof scanSummarySchema>;
 export type StoredScan = z.infer<typeof storedScanSchema>;
+
+export type MaturityReport = z.infer<typeof maturitySchema>;

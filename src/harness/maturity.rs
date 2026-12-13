@@ -36,6 +36,15 @@ pub struct HarnessMaturity {
     pub harness: HarnessName,
     pub level: MaturityLevel,
     pub criteria: Vec<MaturityCriterion>,
+    pub observations: Vec<MaturityObservation>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct MaturityObservation {
+    pub id: &'static str,
+    pub status: &'static str,
+    pub evidence: Vec<String>,
+    pub message: &'static str,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -233,11 +242,94 @@ fn evaluate_harness(snapshot: &RepositorySnapshot, harness: HarnessName) -> Harn
     } else {
         MaturityLevel::Unconfigured
     };
+    let observations = observe_configuration(snapshot, harness);
     HarnessMaturity {
         harness,
         level,
         criteria,
+        observations,
     }
+}
+
+fn observe_configuration(
+    snapshot: &RepositorySnapshot,
+    harness: HarnessName,
+) -> Vec<MaturityObservation> {
+    let (settings, rules_dir) = match harness {
+        HarnessName::Claude => (Some(".claude/settings.json"), Some(".claude/rules")),
+        HarnessName::Gemini => (Some(".gemini/settings.json"), None),
+        HarnessName::Codex => (None, None),
+        HarnessName::Shared => unreachable!(),
+    };
+    let mut observations = Vec::new();
+    if let Some(dir) = rules_dir {
+        let rules = readable(
+            snapshot,
+            snapshot
+                .files_under(dir)
+                .into_iter()
+                .filter(|p| p.ends_with(".md") && !p.ends_with("/README.md")),
+        );
+        let present = !rules.is_empty();
+        observations.push(MaturityObservation {
+            id: "rules",
+            status: if present { "present" } else { "not_configured" },
+            evidence: rules,
+            message: if present {
+                "Non-empty Claude rule files were found; applicability and quality require review."
+            } else {
+                "No Claude-specific rule files found; rules are optional."
+            },
+        });
+    }
+    if let Some(path) = settings {
+        let result = snapshot
+            .read_file(path)
+            .ok()
+            .map(|s| serde_json::from_str::<serde_json::Value>(&s));
+        let (status, message) = match result {
+            None if snapshot.has_file(path) => (
+                "unavailable",
+                "Settings could not be read; hooks could not be assessed.",
+            ),
+            None => (
+                "not_configured",
+                "No project settings found; hooks are optional.",
+            ),
+            Some(Err(_)) => (
+                "invalid",
+                "Settings are not valid JSON; hooks could not be assessed.",
+            ),
+            Some(Ok(value)) if !value.is_object() => (
+                "invalid",
+                "Settings must be a JSON object; hooks could not be assessed.",
+            ),
+            Some(Ok(value)) => match value.get("hooks") {
+                None | Some(serde_json::Value::Null) => {
+                    ("not_configured", "No hooks configured; hooks are optional.")
+                }
+                Some(serde_json::Value::Object(hooks)) if hooks.is_empty() => {
+                    ("not_configured", "No hooks configured; hooks are optional.")
+                }
+                Some(serde_json::Value::Object(_)) => (
+                    "present",
+                    "Hook configuration found; commands are not executed or validated.",
+                ),
+                Some(_) => ("invalid", "Hooks must be configured as a JSON object."),
+            },
+        };
+        observations.push(MaturityObservation {
+            id: "hooks",
+            status,
+            evidence: if snapshot.has_file(path) {
+                vec![path.to_string()]
+            } else {
+                vec![]
+            },
+            message,
+        });
+    }
+    observations
 }
 
 #[cfg(test)]
@@ -288,6 +380,46 @@ mod tests {
         assert_eq!(scan().level, MaturityLevel::Factory);
         fs::write(root.join("CLAUDE.md"), "line\n".repeat(301)).unwrap();
         assert_eq!(scan().level, MaturityLevel::Basic);
+    }
+
+    #[test]
+    fn hooks_and_rules_are_optional_observations() {
+        let repo = tempdir().unwrap();
+        let root = repo.path();
+        fs::write(root.join("CLAUDE.md"), "Instructions\n").unwrap();
+        fs::create_dir_all(root.join(".claude/rules")).unwrap();
+        fs::write(root.join(".claude/rules/testing.md"), "Test changes.\n").unwrap();
+        fs::write(
+            root.join(".claude/settings.json"),
+            "{\"hooks\": {\"PostToolUse\": []}}",
+        )
+        .unwrap();
+        let report = evaluate(&snapshot_of(root), HarnessFilter::Claude);
+        assert_eq!(report.level, MaturityLevel::Basic);
+        assert!(
+            report.harnesses[0]
+                .observations
+                .iter()
+                .any(|o| o.id == "rules" && o.status == "present")
+        );
+        assert!(
+            report.harnesses[0]
+                .observations
+                .iter()
+                .any(|o| o.id == "hooks" && o.status == "present")
+        );
+        fs::write(root.join(".claude/settings.json"), "{ invalid").unwrap();
+        let report = evaluate(&snapshot_of(root), HarnessFilter::Claude);
+        assert!(
+            report.harnesses[0]
+                .observations
+                .iter()
+                .any(|o| o.id == "hooks" && o.status == "invalid")
+        );
+    }
+
+    fn snapshot_of(path: &std::path::Path) -> RepositorySnapshot {
+        load_snapshot(&RepositoryTarget::Local(path.to_path_buf())).unwrap()
     }
 
     #[test]

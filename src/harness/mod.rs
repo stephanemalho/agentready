@@ -1,5 +1,7 @@
 mod maturity;
-pub use maturity::{HarnessMaturity, MaturityCriterion, MaturityLevel, MaturityReport};
+pub use maturity::{
+    HarnessMaturity, MaturityCriterion, MaturityLevel, MaturityObservation, MaturityReport,
+};
 
 use serde::Serialize;
 use serde_json::Value as JsonValue;
@@ -349,6 +351,7 @@ pub fn content_paths(files: &[String]) -> Vec<String> {
                         || file.starts_with(".claude/skills/")
                         || file.starts_with(".gemini/skills/"))
                         && file.ends_with("/SKILL.md"))
+                    || (file.starts_with(".claude/rules/") && file.ends_with(".md"))
                     || ((file.starts_with(".codex/agents/")
                         || file.starts_with(".claude/agents/")
                         || file.starts_with(".gemini/agents/"))

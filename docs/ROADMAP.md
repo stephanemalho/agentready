@@ -199,9 +199,12 @@ harness, with explicit criteria and evidence in the harness report. See the
 README for the exact heuristic and limitations. The existing numeric score is
 unchanged and is not comparable to the maturity level.
 
-Follow-up work: validate full skill metadata and imports, detect hooks and
-configuration errors without executing repository code, handle alternative
-instruction and role discovery paths, replace repository-specific legacy score
-rules with a versioned general-purpose model, and surface maturity in the web UI.
+The web report displays maturity and its evidence. Claude rules and Claude/Gemini
+hook settings are reported as optional observations; hooks are not executed.
+
+Follow-up work: validate full skill metadata, imports and hook commands without
+executing repository code, handle alternative instruction and role discovery
+paths, and replace repository-specific legacy score rules with a versioned
+general-purpose model.
 Factory evidence must not be interpreted as proof that orchestration or tests
 actually run successfully.

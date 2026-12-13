@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getScan } from "@/lib/api";
 import { perHarnessScores } from "@/lib/score";
 import { harnessLabels } from "@/components/display";
+import { MaturityResults } from "@/components/MaturityResults";
 import { FindingRow } from "@/components/FindingRow";
 import { HarnessScoreCard } from "@/components/HarnessScoreCard";
 import { ScoreGauge } from "@/components/ScoreGauge";
@@ -65,6 +66,8 @@ export default async function ScanPage({ params }: ScanPageProps) {
           <HarnessScoreCard key={entry.harness} entry={entry} />
         ))}
       </section>
+
+      {harness.maturity && <MaturityResults maturity={harness.maturity} />}
 
       <Separator />
 

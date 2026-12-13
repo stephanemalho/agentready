@@ -108,6 +108,12 @@ pub fn render_harness_markdown(report: &HarnessReadinessReport) -> String {
             }
             output.push('\n');
         }
+        for observation in &harness.observations {
+            output.push_str(&format!(
+                "- {}: {} — {}\n",
+                observation.id, observation.status, observation.message
+            ));
+        }
     }
 
     for harness in [
